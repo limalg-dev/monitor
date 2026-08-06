@@ -439,143 +439,142 @@ def main():
     history_placeholder = st.empty()
     processes_placeholder = st.empty()
     
-    # Loop de atualização contínua
-    while st.session_state["authenticated"]:
-        # Coleta todos os dados
-        cpu_data = get_cpu_data()
-        memory_data = get_memory_data()
-        disk_data = get_disk_data()
-        network_data = get_network_data()
-        process_data = get_process_data()
+    # Coleta todos os dados
+    cpu_data = get_cpu_data()
+    memory_data = get_memory_data()
+    disk_data = get_disk_data()
+    network_data = get_network_data()
+    process_data = get_process_data()
+    
+    # Atualiza histórico
+    current_time = datetime.now().strftime("%H:%M:%S")
+    st.session_state.cpu_history.append(cpu_data["percent"])
+    st.session_state.ram_history.append(memory_data["percent"])
+    st.session_state.time_labels.append(current_time)
+    
+    # Renderiza cards de métricas
+    with metrics_placeholder.container():
+        col1, col2, col3, col4 = st.columns(4)
         
-        # Atualiza histórico
-        current_time = datetime.now().strftime("%H:%M:%S")
-        st.session_state.cpu_history.append(cpu_data["percent"])
-        st.session_state.ram_history.append(memory_data["percent"])
-        st.session_state.time_labels.append(current_time)
+        with col1:
+            st.markdown(
+                render_metric_card(
+                    "⚙️",
+                    "CPU",
+                    f"{cpu_data['percent']:.1f}%",
+                    f"{cpu_data['cores_logical']} núcleos | {cpu_data['freq_current']:.0f} MHz"
+                ),
+                unsafe_allow_html=True
+            )
         
-        # Renderiza cards de métricas
-        with metrics_placeholder.container():
-            col1, col2, col3, col4 = st.columns(4)
-            
-            with col1:
-                st.markdown(
-                    render_metric_card(
-                        "⚙️",
-                        "CPU",
-                        f"{cpu_data['percent']:.1f}%",
-                        f"{cpu_data['cores_logical']} núcleos | {cpu_data['freq_current']:.0f} MHz"
-                    ),
-                    unsafe_allow_html=True
-                )
-            
-            with col2:
-                st.markdown(
-                    render_metric_card(
-                        "💾",
-                        "RAM",
-                        f"{memory_data['percent']:.1f}%",
-                        f"{format_bytes(memory_data['used'])} / {format_bytes(memory_data['total'])}"
-                    ),
-                    unsafe_allow_html=True
-                )
-            
-            with col3:
-                st.markdown(
-                    render_metric_card(
-                        "🗄️",
-                        "DISCO",
-                        f"{disk_data['percent']:.1f}%",
-                        f"{format_bytes(disk_data['used'])} / {format_bytes(disk_data['total'])}"
-                    ),
-                    unsafe_allow_html=True
-                )
-            
-            with col4:
-                st.markdown(
-                    render_metric_card(
-                        "🌐",
-                        "REDE",
-                        network_data["ip_address"],
-                        f"↑ {format_bytes(network_data['bytes_sent'])} ↓ {format_bytes(network_data['bytes_recv'])}"
-                    ),
-                    unsafe_allow_html=True
-                )
+        with col2:
+            st.markdown(
+                render_metric_card(
+                    "💾",
+                    "RAM",
+                    f"{memory_data['percent']:.1f}%",
+                    f"{format_bytes(memory_data['used'])} / {format_bytes(memory_data['total'])}"
+                ),
+                unsafe_allow_html=True
+            )
         
-        # Renderiza gráficos (Gauge e Donut)
-        with charts_placeholder.container():
-            col1, col2, col3 = st.columns(3)
-            
-            with col1:
-                st.plotly_chart(
-                    create_gauge_chart(cpu_data["percent"], "⚙️ Uso de CPU"),
-                    use_container_width=True,
-                    key="gauge_cpu"
-                )
-            
-            with col2:
-                st.plotly_chart(
-                    create_gauge_chart(memory_data["percent"], "💾 Uso de RAM"),
-                    use_container_width=True,
-                    key="gauge_ram"
-                )
-            
-            with col3:
-                st.plotly_chart(
-                    create_donut_chart(disk_data["percent"], "🗄️ Uso de Disco"),
-                    use_container_width=True,
-                    key="donut_disk"
-                )
+        with col3:
+            st.markdown(
+                render_metric_card(
+                    "🗄️",
+                    "DISCO",
+                    f"{disk_data['percent']:.1f}%",
+                    f"{format_bytes(disk_data['used'])} / {format_bytes(disk_data['total'])}"
+                ),
+                unsafe_allow_html=True
+            )
         
-        # Renderiza gráfico de histórico
-        with history_placeholder.container():
-            if len(st.session_state.cpu_history) > 1:
-                st.plotly_chart(
-                    create_line_chart(
-                        st.session_state.cpu_history,
-                        st.session_state.ram_history,
-                        st.session_state.time_labels
-                    ),
-                    use_container_width=True,
-                    key="line_history"
-                )
+        with col4:
+            st.markdown(
+                render_metric_card(
+                    "🌐",
+                    "REDE",
+                    network_data["ip_address"],
+                    f"↑ {format_bytes(network_data['bytes_sent'])} ↓ {format_bytes(network_data['bytes_recv'])}"
+                ),
+                unsafe_allow_html=True
+            )
+    
+    # Renderiza gráficos (Gauge e Donut)
+    with charts_placeholder.container():
+        col1, col2, col3 = st.columns(3)
         
-        # Renderiza Top 5 Processos
-        with processes_placeholder.container():
-            col1, col2 = st.columns(2)
-            
-            with col1:
-                st.markdown("### 🔥 Top 5 Processos por CPU")
-                if process_data["top_cpu"]:
-                    process_df = []
-                    for i, proc in enumerate(process_data["top_cpu"], 1):
-                        process_df.append({
-                            "#": i,
-                            "PID": proc['pid'],
-                            "Processo": proc['name'][:25] if proc['name'] else "N/A",
-                            "CPU %": f"{proc['cpu_percent']:.1f}" if proc['cpu_percent'] else "0.0"
-                        })
-                    st.table(process_df)
-                else:
-                    st.info("Dados indisponíveis no momento")
-            
-            with col2:
-                st.markdown("### 💾 Top 5 Processos por Memória")
-                if process_data["top_memory"]:
-                    process_df = []
-                    for i, proc in enumerate(process_data["top_memory"], 1):
-                        process_df.append({
-                            "#": i,
-                            "PID": proc['pid'],
-                            "Processo": proc['name'][:25] if proc['name'] else "N/A",
-                            "Mem %": f"{proc['memory_percent']:.1f}" if proc['memory_percent'] else "0.0"
-                        })
-                    st.table(process_df)
-                else:
-                    st.info("Dados indisponíveis no momento")
+        with col1:
+            st.plotly_chart(
+                create_gauge_chart(cpu_data["percent"], "⚙️ Uso de CPU"),
+                use_container_width=True,
+                key=f"gauge_cpu_{current_time}"
+            )
         
-        # Aguarda antes da próxima atualização
-        time.sleep(update_delay)
+        with col2:
+            st.plotly_chart(
+                create_gauge_chart(memory_data["percent"], "💾 Uso de RAM"),
+                use_container_width=True,
+                key=f"gauge_ram_{current_time}"
+            )
+        
+        with col3:
+            st.plotly_chart(
+                create_donut_chart(disk_data["percent"], "🗄️ Uso de Disco"),
+                use_container_width=True,
+                key=f"donut_disk_{current_time}"
+            )
+    
+    # Renderiza gráfico de histórico
+    with history_placeholder.container():
+        if len(st.session_state.cpu_history) > 1:
+            st.plotly_chart(
+                create_line_chart(
+                    st.session_state.cpu_history,
+                    st.session_state.ram_history,
+                    st.session_state.time_labels
+                ),
+                use_container_width=True,
+                key=f"line_history_{current_time}"
+            )
+    
+    # Renderiza Top 5 Processos
+    with processes_placeholder.container():
+        col1, col2 = st.columns(2)
+        
+        with col1:
+            st.markdown("### 🔥 Top 5 Processos por CPU")
+            if process_data["top_cpu"]:
+                process_df = []
+                for i, proc in enumerate(process_data["top_cpu"], 1):
+                    process_df.append({
+                        "#": i,
+                        "PID": proc['pid'],
+                        "Processo": proc['name'][:25] if proc['name'] else "N/A",
+                        "CPU %": f"{proc['cpu_percent']:.1f}" if proc['cpu_percent'] else "0.0"
+                    })
+                st.table(process_df)
+            else:
+                st.info("Dados indisponíveis no momento")
+        
+        with col2:
+            st.markdown("### 💾 Top 5 Processos por Memória")
+            if process_data["top_memory"]:
+                process_df = []
+                for i, proc in enumerate(process_data["top_memory"], 1):
+                    process_df.append({
+                        "#": i,
+                        "PID": proc['pid'],
+                        "Processo": proc['name'][:25] if proc['name'] else "N/A",
+                        "Mem %": f"{proc['memory_percent']:.1f}" if proc['memory_percent'] else "0.0"
+                    })
+                st.table(process_df)
+            else:
+                st.info("Dados indisponíveis no momento")
+    
+    # Aguarda antes da próxima atualização e reexecuta
+    time.sleep(update_delay)
+    st.rerun()
 
 if __name__ == "__main__":
     main()
