@@ -32,6 +32,16 @@ CUSTOM_CSS = """
     background-color: #f0f2f6;
 }
 
+/* Forçar cor do texto principal para escura */
+.stApp, .stMarkdown, .stDataFrame, .stTable {
+    color: #2c3e50 !important;
+}
+
+/* Títulos e cabeçalhos */
+h1, h2, h3, h4, h5, h6 {
+    color: #1f77b4 !important;
+}
+
 /* Cards de métricas */
 .metric-card {
     background-color: #ffffff;
@@ -46,15 +56,16 @@ CUSTOM_CSS = """
 .metric-value {
     font-size: 2.5rem;
     font-weight: bold;
-    color: #1f77b4;
+    color: #2c3e50;
     margin: 10px 0;
 }
 
 .metric-label {
     font-size: 1rem;
-    color: #666666;
+    color: #34495e;
     text-transform: uppercase;
     letter-spacing: 1px;
+    font-weight: 600;
 }
 
 .metric-icon {
@@ -64,22 +75,60 @@ CUSTOM_CSS = """
 
 /* Sidebar styling */
 .sidebar-info {
-    background-color: #f8f9fa;
+    background-color: #ffffff;
     border-radius: 10px;
     padding: 15px;
     margin-bottom: 15px;
+    border: 1px solid #e0e0e0;
 }
 
-.sidebar-info p {
+.sidebar-info p, .sidebar-info strong {
     margin: 5px 0;
     font-size: 0.9rem;
+    color: #2c3e50 !important;
 }
 
-/* Botão de logout */
+/* Tabelas */
+.dataframe {
+    color: #2c3e50 !important;
+}
+
+.dataframe tbody tr {
+    color: #2c3e50 !important;
+}
+
+/* Botões */
 .stButton > button {
     width: 100%;
     border-radius: 10px;
     font-weight: bold;
+    color: #ffffff;
+    background-color: #1f77b4;
+    border: none;
+}
+
+.stButton > button:hover {
+    background-color: #155a8a;
+    color: #ffffff !important;
+}
+
+/* Inputs de texto */
+.stTextInput > div > input {
+    color: #2c3e50 !important;
+}
+
+.stTextInput > div > input::placeholder {
+    color: #95a5a6 !important;
+}
+
+/* Selectbox */
+.stSelectbox > div > div {
+    color: #2c3e50 !important;
+}
+
+/* Alertas e mensagens */
+.stAlert {
+    color: #2c3e50 !important;
 }
 </style>
 """
@@ -127,7 +176,68 @@ def logout():
     """Realiza o logout do usuário."""
     st.session_state["authenticated"] = False
     st.session_state["username"] = None
+    st.session_state.pop("machines", None)
+    st.session_state.pop("selected_machine", None)
     st.rerun()
+
+# =============================================================================
+# GERENCIAMENTO DE MÁQUINAS (CRUD)
+# =============================================================================
+def init_machines():
+    """Inicializa a lista de máquinas no session_state se não existir."""
+    if "machines" not in st.session_state:
+        # Tenta carregar dos secrets se existir
+        try:
+            machines_from_secrets = st.secrets.get("machines", [])
+            if machines_from_secrets:
+                st.session_state.machines = machines_from_secrets
+            else:
+                st.session_state.machines = []
+        except Exception:
+            st.session_state.machines = []
+    
+    if "selected_machine" not in st.session_state:
+        st.session_state.selected_machine = None
+
+def add_machine(name, ip_address, description=""):
+    """Adiciona uma nova máquina à lista."""
+    machine = {
+        "id": len(st.session_state.machines) + 1,
+        "name": name,
+        "ip_address": ip_address,
+        "description": description,
+        "created_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    }
+    st.session_state.machines.append(machine)
+    return True
+
+def remove_machine(machine_id):
+    """Remove uma máquina da lista pelo ID."""
+    st.session_state.machines = [m for m in st.session_state.machines if m["id"] != machine_id]
+    if st.session_state.selected_machine and st.session_state.selected_machine.get("id") == machine_id:
+        st.session_state.selected_machine = None
+    return True
+
+def update_machine(machine_id, name=None, ip_address=None, description=None):
+    """Atualiza os dados de uma máquina existente."""
+    for i, machine in enumerate(st.session_state.machines):
+        if machine["id"] == machine_id:
+            if name:
+                st.session_state.machines[i]["name"] = name
+            if ip_address:
+                st.session_state.machines[i]["ip_address"] = ip_address
+            if description is not None:
+                st.session_state.machines[i]["description"] = description
+            st.session_state.machines[i]["updated_at"] = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+            return True
+    return False
+
+def get_machine_by_id(machine_id):
+    """Retorna uma máquina específica pelo ID."""
+    for machine in st.session_state.machines:
+        if machine["id"] == machine_id:
+            return machine
+    return None
 
 # =============================================================================
 # FUNÇÕES COLETORAS DE DADOS
